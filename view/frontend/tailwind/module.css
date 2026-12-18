@@ -1,0 +1,78 @@
+@source "../templates";
+
+/* Mage2Expert Quantity Control - Hyvä styles (port of the base module's _module.less) */
+.mage2expert-qty-control {
+    align-items: stretch;
+    box-sizing: border-box;
+    display: inline-flex;
+    height: 2.5rem;
+    vertical-align: middle;
+}
+
+.mage2expert-qty-control * {
+    box-sizing: border-box;
+}
+
+.mage2expert-qty-control input.qty,
+.mage2expert-qty-control input.form-input,
+.mage2expert-qty-control input[type="number"],
+.mage2expert-qty-control input[type="text"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+    border-radius: 0;
+    height: 2.5rem !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    text-align: center;
+    width: 3.25rem !important;
+}
+
+.mage2expert-qty-control input::-webkit-inner-spin-button,
+.mage2expert-qty-control input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.mage2expert-qty-control-btn {
+    align-items: center;
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    color: #111827;
+    cursor: pointer;
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 1rem;
+    height: 2.5rem;
+    justify-content: center;
+    line-height: 1;
+    margin: 0;
+    padding: 0;
+    transition: background-color .15s;
+    width: 2.5rem;
+}
+
+.mage2expert-qty-control-btn:hover:not(:disabled) {
+    background: #e5e7eb;
+}
+
+.mage2expert-qty-control-btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.mage2expert-qty-control-btn:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.mage2expert-qty-control-btn--decrease {
+    border-bottom-left-radius: 0.25rem;
+    border-right: 0;
+    border-top-left-radius: 0.25rem;
+}
+
+.mage2expert-qty-control-btn--increase {
+    border-bottom-right-radius: 0.25rem;
+    border-left: 0;
+    border-top-right-radius: 0.25rem;
+}

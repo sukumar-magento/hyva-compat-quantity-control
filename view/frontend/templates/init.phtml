@@ -1,0 +1,170 @@
+<?php
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ */
+
+declare(strict_types=1);
+
+use Hyva\Theme\ViewModel\HyvaCsp;
+use Mage2Expert\QuantityControl\Block\Config;
+use Magento\Framework\Escaper;
+
+/**
+ * Hyvä replacement for Mage2Expert_QuantityControl::init.phtml.
+ *
+ * Luma boots the buttons with x-magento-init (RequireJS + jQuery). Hyvä has neither, so the same
+ * behaviour is rebuilt here in plain JavaScript, using the base block's own settings.
+ *
+ * @var Config $block
+ * @var Escaper $escaper
+ * @var HyvaCsp $hyvaCsp
+ */
+if (!$block->isModuleEnabled()) {
+    return;
+}
+
+$initConfig = json_decode($block->getJsonConfig(), true);
+$settings = $initConfig['*']['Mage2Expert_QuantityControl/js/quantity-control'] ?? [];
+?>
+<script>
+(() => {
+    'use strict';
+
+    const settings = Object.assign({
+        areas: {product: true, cart: true, minicart: true, multishipping: true, wishlist: true},
+        increaseLabel: '+',
+        decreaseLabel: '-',
+        defaultMinQty: 1,
+        defaultStep: 1,
+        maxQty: 0
+    }, <?= /* @noEscape */ json_encode($settings) ?>);
+    const labels = {
+        decrease: '<?= $escaper->escapeJs(__('Decrease Quantity')) ?>',
+        increase: '<?= $escaper->escapeJs(__('Increase Quantity')) ?>'
+    };
+
+    // Quantity inputs in the Hyvä default theme for each area of the base module.
+    // (The Hyvä cart drawer shows quantities as text, so there is no mini cart input to enhance.)
+    const selectors = {
+        product: '#product_addtocart_form input[name="qty"], input[name="qty"][form="product_addtocart_form"]',
+        cart: 'input[data-role="cart-item-qty"]',
+        minicart: '#cart-drawer input.cart-item-qty, #cart-drawer input[data-role="cart-item-qty"]',
+        multishipping: 'input[data-multiship-item-id]',
+        wishlist: '.form-wishlist-items input[data-role="qty"]'
+    };
+
+    const toNumber = (value) => {
+        const number = parseFloat(value);
+        return isNaN(number) ? NaN : number;
+    };
+
+    const getBounds = (input) => {
+        const min = toNumber(input.getAttribute('min'));
+        const step = toNumber(input.getAttribute('step'));
+        const max = toNumber(input.getAttribute('max'));
+
+        return {
+            min: min > 0 ? min : toNumber(settings.defaultMinQty) || 1,
+            step: step > 0 ? step : toNumber(settings.defaultStep) || 1,
+            max: max > 0 ? max : toNumber(settings.maxQty) || 0
+        };
+    };
+
+    // Avoid floating point noise such as 0.30000000000000004 with decimal steps.
+    const round = (value) => Math.round(value * 10000) / 10000;
+
+    const refresh = (input, decrease, increase) => {
+        const bounds = getBounds(input);
+        let value = toNumber(input.value);
+
+        if (isNaN(value)) {
+            value = 0;
+        }
+        decrease.disabled = input.disabled || value <= bounds.min;
+        increase.disabled = input.disabled || (bounds.max > 0 && value >= bounds.max);
+    };
+
+    const change = (input, decrease, increase, direction) => {
+        const bounds = getBounds(input);
+        let value = toNumber(input.value);
+
+        if (isNaN(value)) {
+            value = bounds.min;
+        } else {
+            value += direction * bounds.step;
+        }
+        value = Math.max(bounds.min, value);
+        if (bounds.max > 0) {
+            value = Math.min(bounds.max, value);
+        }
+
+        input.value = round(value);
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+        refresh(input, decrease, increase);
+    };
+
+    const createButton = (modifier, text, label) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mage2expert-qty-control-btn mage2expert-qty-control-btn--' + modifier;
+        button.setAttribute('aria-label', label);
+        button.textContent = text;
+
+        return button;
+    };
+
+    const attach = (input) => {
+        if (input.dataset.mage2expertQtyControl || input.type === 'hidden') {
+            return;
+        }
+        input.dataset.mage2expertQtyControl = '1';
+
+        const wrapper = document.createElement('span');
+        const decrease = createButton('decrease', settings.decreaseLabel, labels.decrease);
+        const increase = createButton('increase', settings.increaseLabel, labels.increase);
+
+        wrapper.className = 'mage2expert-qty-control';
+        input.parentNode.insertBefore(wrapper, input);
+        wrapper.appendChild(decrease);
+        wrapper.appendChild(input);
+        wrapper.appendChild(increase);
+
+        decrease.addEventListener('click', (event) => {
+            event.preventDefault();
+            change(input, decrease, increase, -1);
+        });
+        increase.addEventListener('click', (event) => {
+            event.preventDefault();
+            change(input, decrease, increase, 1);
+        });
+        input.addEventListener('input', () => refresh(input, decrease, increase));
+        input.addEventListener('change', () => refresh(input, decrease, increase));
+
+        refresh(input, decrease, increase);
+    };
+
+    const scan = () => {
+        Object.keys(selectors).forEach((area) => {
+            if (settings.areas && settings.areas[area]) {
+                document.querySelectorAll(selectors[area]).forEach(attach);
+            }
+        });
+    };
+
+    // Run now, before Alpine initialises, so Alpine binds the qty inputs in their new place.
+    scan();
+
+    window.addEventListener('DOMContentLoaded', () => {
+        scan();
+
+        // The Hyvä cart re-renders its content after AJAX updates - re-scan when the DOM changes.
+        let timer;
+        new MutationObserver(() => {
+            clearTimeout(timer);
+            timer = setTimeout(scan, 100);
+        }).observe(document.body, {childList: true, subtree: true});
+    });
+})();
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>
