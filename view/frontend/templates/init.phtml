@@ -80,11 +80,18 @@ $settings = $initConfig['*']['Mage2Expert_QuantityControl/js/quantity-control'] 
         if (isNaN(value)) {
             value = 0;
         }
-        decrease.disabled = input.disabled || value <= bounds.min;
-        increase.disabled = input.disabled || (bounds.max > 0 && value >= bounds.max);
+        // Read-only inputs (e.g. a locked free gift quantity) must not be changed by the buttons either.
+        const locked = input.disabled || input.readOnly;
+
+        decrease.disabled = locked || value <= bounds.min;
+        increase.disabled = locked || (bounds.max > 0 && value >= bounds.max);
     };
 
     const change = (input, decrease, increase, direction) => {
+        if (input.disabled || input.readOnly) {
+            refresh(input, decrease, increase);
+            return;
+        }
         const bounds = getBounds(input);
         let value = toNumber(input.value);
 
@@ -140,6 +147,9 @@ $settings = $initConfig['*']['Mage2Expert_QuantityControl/js/quantity-control'] 
         });
         input.addEventListener('input', () => refresh(input, decrease, increase));
         input.addEventListener('change', () => refresh(input, decrease, increase));
+        // Other modules may lock the input after the buttons were added.
+        new MutationObserver(() => refresh(input, decrease, increase))
+            .observe(input, {attributes: true, attributeFilter: ['readonly', 'disabled']});
 
         refresh(input, decrease, increase);
     };
